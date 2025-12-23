@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MM-Pay Pro | Professional Exchange</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }
+        .wallet-card { border: 2px solid #f1f5f9; cursor: pointer; transition: 0.3s; background: white; }
+        .wallet-card.active { border-color: #2563eb; background-color: #eff6ff; transform: scale(1.02); }
+        .modal { display: none !important; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); backdrop-filter: blur(8px); align-items: center; justify-content: center; }
+        .receipt-card { background: white; border-radius: 35px; padding: 30px; border: 1px dashed #e2e8f0; position: relative; width: 100%; max-width: 360px; margin: auto; }
+        .floating-support { position: fixed; bottom: 20px; right: 20px; z-index: 99; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <div class="max-w-md mx-auto bg-white min-h-screen shadow-2xl relative overflow-hidden pb-10">
+        <div class="bg-blue-600 p-8 rounded-b-[40px] text-white shadow-lg mb-6">
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-2 bg-white/20 px-3 py-1 rounded-full">
+                    <span class="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
+                    <span id="liveStatus" class="text-[10px] font-bold uppercase tracking-widest text-white">Live Syncing...</span>
+                </div>
+                <i class="fas fa-shield-alt opacity-50"></i>
+            </div>
+            <h1 class="text-2xl font-extrabold uppercase tracking-tight">MM-PAY PRO</h1>
+            <p class="text-[11px] opacity-70">မြန်မာနိုင်ငံ၏ ယုံကြည်ရဆုံး Exchange ဝန်ဆောင်မှု</p>
+            
+            <div id="loginSection" class="mt-4 flex flex-col items-center">
+                <div id="tg-login-btn">
+                  <script async src="https://telegram.org/js/telegram-widget.js?22" 
+    data-telegram-login="mmpay_exchange_bot" 
+    data-size="medium" 
+    data-onauth="onTelegramAuth(user)" 
+    data-request-access="write"></script>
+
+                </div>
+                <div id="userProfile" class="hidden flex items-center gap-3 bg-white/20 px-4 py-2 rounded-2xl border border-white/20">
+                    <img id="uPhoto" src="" class="w-7 h-7 rounded-full border border-white/50">
+                    <span id="uName" class="text-xs font-bold text-white"></span>
+                    <button onclick="logout()" class="text-[10px] bg-red-500/30 px-2 py-1 rounded-lg">Logout</button>
+                </div>
+            </div>
+
+            <div id="announcementBox" class="mt-4 bg-yellow-400 text-blue-900 p-3 rounded-2xl text-[11px] font-bold shadow-lg hidden">
+                <i class="fas fa-bullhorn mr-1"></i> <span id="uAnnounceText">Loading...</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 px-6 mb-6">
+            <div class="bg-blue-50 p-3 rounded-2xl border border-blue-100 text-center">
+                <p class="text-[8px] font-bold text-blue-400 uppercase mb-1">KPay</p>
+                <p class="text-[10px] font-black text-blue-900"><span id="uKpayBal">0</span></p>
+            </div>
+            <div class="bg-blue-50 p-3 rounded-2xl border border-blue-100 text-center">
+                <p class="text-[8px] font-bold text-blue-400 uppercase mb-1">Wave</p>
+                <p class="text-[10px] font-black text-blue-900"><span id="uWaveBal">0</span></p>
+            </div>
+            <div class="bg-blue-50 p-3 rounded-2xl border border-blue-100 text-center">
+                <p class="text-[8px] font-bold text-blue-400 uppercase mb-1">AYA</p>
+                <p class="text-[10px] font-black text-blue-900"><span id="uAyaBal">0</span></p>
+            </div>
+        </div>
+
+        <div class="p-6">
+            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-3 tracking-widest">From (ငွေလွှဲမည့်အကောင့်)</label>
+            <div class="grid grid-cols-3 gap-3 mb-6">
+                <div onclick="setWallet('from', 'Kpay', this)" class="wallet-card active p-3 rounded-2xl flex flex-col items-center shadow-sm">
+                    <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/d1/KBZ_Bank_logo.png/220px-KBZ_Bank_logo.png" class="w-10 h-10 rounded-xl mb-1">
+                    <span class="text-[10px] font-extrabold">Kpay</span>
+                </div>
+                <div onclick="setWallet('from', 'Wave', this)" class="wallet-card p-3 rounded-2xl flex flex-col items-center shadow-sm">
+                    <img src="https://wavemoney.com.mm/favicon.ico" class="w-10 h-10 rounded-xl mb-1">
+                    <span class="text-[10px] font-extrabold">Wave</span>
+                </div>
+                <div onclick="setWallet('from', 'AYAPay', this)" class="wallet-card p-3 rounded-2xl flex flex-col items-center shadow-sm">
+                    <img src="https://www.ayapay.com/wp-content/uploads/2020/02/favicon.png" class="w-10 h-10 rounded-xl mb-1">
+                    <span class="text-[10px] font-extrabold">AYA Pay</span>
+                </div>
+            </div>
+
+            <label class="block text-[11px] font-bold text-slate-400 uppercase mb-3 tracking-widest">To (လဲလှယ်လက်ခံမည့်အကောင့်)</label>
+            <div class="grid grid-cols-3 gap-3 mb-8">
+                <div onclick="setWallet('to', 'Wave', this)" class="wallet-card active p-3 rounded-2xl flex flex-col items-center shadow-sm">
+                    <img src="https://wavemoney.com.mm/favicon.ico" class="w-10 h-10 rounded-xl mb-1">
+                    <span class="text-[10px] font-extrabold">Wave</span>
+                </div>
+                <div onclick="setWallet('to', 'Kpay', this)" class="wallet-card p-3 rounded-2xl flex flex-col items-center shadow-sm">
+                    <img src="https://upload.wikimedia.org/wikipedia/en/thumb/d/d1/KBZ_Bank_logo.png/220px-KBZ_Bank_logo.png" class="w-10 h-10 rounded-xl mb-1">
+                    <span class="text-[10px] font-extrabold">Kpay</span>
+                </div>
+                <div onclick="setWallet('to', 'AYAPay', this)" class="wallet-card p-3 rounded-2xl flex flex-col items-center shadow-sm">
+                    <img src="https://www.ayapay.com/wp-content/uploads/2020/02/favicon.png" class="w-10 h-10 rounded-xl mb-1">
+                    <span class="text-[10px] font-extrabold">AYA Pay</span>
+                </div>
+            </div>
+
+            <div class="bg-blue-50 border border-blue-100 p-5 rounded-[24px] mb-8">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-[10px] font-extrabold text-blue-600 uppercase">Input Amount (MMK)</span>
+                    <span class="text-[10px] font-bold text-slate-400">Min: 1,000</span>
+                </div>
+                <input type="number" id="sendAmount" oninput="calc()" placeholder="50,000" class="w-full bg-transparent text-3xl font-extrabold outline-none text-blue-900">
+                <div class="mt-4 pt-4 border-t border-blue-200 flex justify-between text-xs font-bold text-blue-700">
+                    <span>You Get (ပြန်ရမည့်ပမာဏ)</span>
+                    <span><span id="mNetDisplay">0</span> MMK</span>
+                </div>
+            </div>
+
+            <button id="mainBtn" onclick="openModal()" class="w-full bg-blue-600 text-white font-extrabold py-5 rounded-[24px] shadow-xl active:scale-95 transition">
+                EXCHANGE NOW <i class="fas fa-arrow-right ml-2"></i>
+            </button>
+        </div>
+    </div>
+
+    <a href="https://t.me/yourusername" target="_blank" class="floating-support bg-blue-500 text-white w-14 h-14 rounded-full flex items-center justify-center shadow-2xl animate-bounce">
+        <i class="fab fa-telegram-plane text-2xl"></i>
+    </a>
+
+    <div id="paymentModal" class="modal px-4">
+        <div class="bg-white w-full max-w-sm rounded-[35px] p-8 relative overflow-hidden shadow-2xl">
+            <h3 class="text-xl font-extrabold text-slate-800 mb-6">Confirm Transfer</h3>
+            <div class="space-y-4">
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase mb-1">ငွေလွှဲပေးရန် (<span id="mFromText"></span>)</p>
+                    <div class="flex justify-between items-center">
+                        <p id="mAdminPhone" class="text-lg font-mono font-bold text-slate-900 tracking-wider">Loading...</p>
+                        <button onclick="copyNum()" class="text-blue-600 bg-blue-50 px-3 py-1 rounded-lg text-[10px] font-bold">COPY</button>
+                    </div>
+                </div>
+                <input type="text" id="userName" placeholder="ငွေလွှဲသူအမည် (Account Name)" class="w-full p-4 bg-slate-50 border-2 border-transparent rounded-2xl outline-none focus:border-blue-500 font-bold">
+                <input type="tel" id="userPhone" placeholder="ငွေလက်ခံမည့် ဖုန်းနံပါတ်" class="w-full p-4 bg-slate-50 border-2 border-transparent rounded-2xl outline-none focus:border-blue-500 font-bold">
+                <div class="border-2 border-dashed border-slate-200 p-6 rounded-2xl text-center bg-slate-50/50">
+                    <input type="file" id="screenshot" class="text-[10px] w-full" onchange="updateFileName(this)">
+                    <p id="fileLabel" class="text-[9px] text-slate-400 mt-3 italic">ငွေလွှဲပြီး Screenshot တင်ပါ</p>
+                </div>
+                <button id="submitBtn" onclick="sendToTelegram()" class="w-full bg-slate-900 text-white font-bold py-4 rounded-2xl active:scale-95 transition">SUBMIT & AUTO-SAVE</button>
+            </div>
+            <button onclick="closeModal()" class="absolute top-6 right-6 text-slate-300"><i class="fas fa-times-circle text-xl"></i></button>
+        </div>
+    </div>
+
+    <div id="receiptModal" class="modal px-4">
+        <div class="w-full max-sm">
+            <div id="captureArea" class="receipt-card shadow-2xl">
+                <div class="text-center mb-8">
+                    <div class="w-14 h-14 bg-green-500 text-white rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg"><i class="fas fa-check text-2xl"></i></div>
+                    <h2 class="text-2xl font-black text-slate-800">SUCCESSFUL!</h2>
+                </div>
+                <div class="space-y-4 border-t border-b border-dashed border-slate-200 py-6 mb-8 text-[11px] font-bold">
+                    <div class="flex justify-between"><span class="text-slate-400">Order ID:</span><span id="rID" class="text-blue-600 font-mono"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Exchange:</span><span><span id="rFrom"></span> ⮕ <span id="rTo"></span></span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">To Phone:</span><span id="rPhone"></span></div>
+                    <div class="flex justify-between text-lg font-black pt-4 border-t border-slate-50"><span>Total:</span><span id="rAmount" class="text-blue-600"></span></div>
+                </div>
+            </div>
+            <button onclick="location.reload()" class="w-full bg-blue-600 text-white font-black py-5 rounded-[28px] mt-8">DONE</button>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBlC_YO2n4m-oi-h1LEuRb9PR6JyTaBI9M",
+            authDomain: "mm-pay-pro.firebaseapp.com",
+            databaseURL: "https://mm-pay-pro-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "mm-pay-pro",
+            storageBucket: "mm-pay-pro.firebasestorage.app",
+            messagingSenderId: "765229693846",
+            appId: "1:319811519340:web:a66fc06a68914ac2c13bb7"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let adminData = { kpay: "...", wave: "...", aya: "...", fee: 1, shopStatus: "open", kpayBalance: 0, waveBalance: 0, ayaBalance: 0, announcement: "" };
+        const TELEGRAM_BOT_TOKEN = '8488568053:AAHGdGNBjkIzoVctZzj60bvR8wCZLdOEaf4';
+        const TELEGRAM_CHAT_ID = '7721551956';
+        let fromWallet = "Kpay";
+        let toWallet = "Wave";
+
+        // Telegram Login Logic
+        function onTelegramAuth(user) {
+            localStorage.setItem('tg_user', JSON.stringify(user));
+            updateUI(user);
+        }
+
+        function updateUI(user) {
+            document.getElementById('tg-login-btn').classList.add('hidden');
+            document.getElementById('userProfile').classList.remove('hidden');
+            document.getElementById('uName').innerText = user.first_name;
+            if(user.photo_url) document.getElementById('uPhoto').src = user.photo_url;
+        }
+
+        function logout() {
+            localStorage.removeItem('tg_user');
+            location.reload();
+        }
+
+        window.onload = function() {
+            const savedUser = localStorage.getItem('tg_user');
+            if(savedUser) updateUI(JSON.parse(savedUser));
+        }
+
+        db.ref('settings').on('value', (snap) => {
+            const data = snap.val();
+            if(data) {
+                adminData = data;
+                document.getElementById('liveStatus').innerText = "Admin Online ✅";
+                
+                document.getElementById('uKpayBal').innerText = Number(data.kpayBalance || 0).toLocaleString();
+                document.getElementById('uWaveBal').innerText = Number(data.waveBalance || 0).toLocaleString();
+                document.getElementById('uAyaBal').innerText = Number(data.ayaBalance || 0).toLocaleString();
+
+                if(data.announcement) {
+                    document.getElementById('uAnnounceText').innerText = data.announcement;
+                    document.getElementById('announcementBox').classList.remove('hidden');
+                } else { document.getElementById('announcementBox').classList.add('hidden'); }
+
+                const btn = document.getElementById('mainBtn');
+                if(data.shopStatus === 'closed') {
+                    btn.innerText = "SHOP CLOSED"; btn.style.backgroundColor = "#94a3b8"; btn.disabled = true;
+                } else {
+                    btn.innerText = "EXCHANGE NOW"; btn.style.backgroundColor = "#2563eb"; btn.disabled = false;
+                }
+                calc();
+            }
+        });
+
+        function setWallet(type, name, el) {
+            el.parentElement.querySelectorAll('.wallet-card').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            if(type === 'from') fromWallet = name; else toWallet = name;
+            calc();
+        }
+
+        function calc() {
+            const amt = document.getElementById('sendAmount').value || 0;
+            const net = amt - (amt * (adminData.fee / 100));
+            document.getElementById('mNetDisplay').innerText = amt > 0 ? Math.floor(net).toLocaleString() : 0;
+        }
+
+        function openModal() {
+            const amt = document.getElementById('sendAmount').value;
+            if(!amt || amt < 1000) return alert("အနည်းဆုံး ၁,၀၀၀ ကျပ် လိုအပ်ပါသည်။");
+
+            const netAmount = Math.floor(amt - (amt * (adminData.fee / 100)));
+            let targetBal = 0;
+            if(toWallet === 'Kpay') targetBal = adminData.kpayBalance;
+            else if(toWallet === 'Wave') targetBal = adminData.waveBalance;
+            else if(toWallet === 'AYAPay') targetBal = adminData.ayaBalance;
+
+            if(netAmount > targetBal) return alert("Admin ဆီတွင် ငွေမလုံလောက်ပါ။");
+
+            document.getElementById('mFromText').innerText = fromWallet;
+            document.getElementById('mAdminPhone').innerText = fromWallet === "Kpay" ? adminData.kpay : (fromWallet === "Wave" ? adminData.wave : adminData.aya);
+            document.getElementById('paymentModal').style.setProperty('display', 'flex', 'important');
+        }
+
+        function closeModal() { document.getElementById('paymentModal').style.setProperty('display', 'none', 'important'); }
+        function copyNum() { navigator.clipboard.writeText(document.getElementById('mAdminPhone').innerText); alert("Copied!"); }
+        function updateFileName(i) { document.getElementById('fileLabel').innerText = i.files[0] ? i.files[0].name : "Screenshot တင်ပါ"; }
+
+        async function sendToTelegram() {
+            const amt = Number(document.getElementById('sendAmount').value);
+            const netAmt = Math.floor(amt - (amt * (adminData.fee / 100)));
+            const name = document.getElementById('userName').value;
+            const phone = document.getElementById('userPhone').value;
+            const photo = document.getElementById('screenshot').files[0];
+            if(!name || !phone || !photo) return alert("အချက်အလက်အားလုံး ဖြည့်ပေးပါ။");
+
+            const savedUser = JSON.parse(localStorage.getItem('tg_user'));
+            const tgId = savedUser ? savedUser.id : "No TG Login";
+
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true; btn.innerText = "PROCESSING...";
+
+            let balKey = "";
+            let currentBal = 0;
+            if(toWallet === 'Kpay') { balKey = 'kpayBalance'; currentBal = adminData.kpayBalance; }
+            else if(toWallet === 'Wave') { balKey = 'waveBalance'; currentBal = adminData.waveBalance; }
+            else if(toWallet === 'AYAPay') { balKey = 'ayaBalance'; currentBal = adminData.ayaBalance; }
+
+            try {
+                await db.ref('settings').update({ [balKey]: currentBal - netAmt });
+
+                const txID = "MP-" + Math.floor(Math.random() * 900000 + 100000);
+                
+                const caption = `🚀 *NEW EXCHANGE REQUEST*
+━━━━━━━━━━━━━━━━━━
+🆔 *Order ID:* \`${txID}\`
+👤 *Sender Name:* ${name}
+🆔 *TG User ID:* \`${tgId}\`
+━━━━━━━━━━━━━━━━━━
+💳 *From:* ${fromWallet}
+➡️ *To:* ${toWallet}
+💰 *Amount:* ${amt.toLocaleString()} MMK
+💵 *Net Get:* *${netAmt.toLocaleString()}* MMK
+━━━━━━━━━━━━━━━━━━
+📱 *Recv Phone:* \`${phone}\`
+━━━━━━━━━━━━━━━━━━
+📅 *Date:* ${new Date().toLocaleString()}`;
+
+                const replyMarkup = {
+                    inline_keyboard: [[
+                        { text: "✅ Done", callback_data: "approve" },
+                        { text: "❌ Reject", callback_data: "reject" }
+                    ]]
+                };
+
+                const formData = new FormData();
+                formData.append('chat_id', TELEGRAM_CHAT_ID);
+                formData.append('photo', photo);
+                formData.append('caption', caption);
+                formData.append('parse_mode', 'Markdown');
+                formData.append('reply_markup', JSON.stringify(replyMarkup));
+
+                const response = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, { 
+                    method: 'POST', body: formData 
+                });
+
+                if(!response.ok) throw new Error("Send Failed");
+
+                document.getElementById('paymentModal').style.setProperty('display', 'none', 'important');
+                document.getElementById('rID').innerText = txID;
+                document.getElementById('rFrom').innerText = fromWallet;
+       document.getElementById('rTo').innerText = toWallet;
+                document.getElementById('rPhone').innerText = phone;
+                document.getElementById('rAmount').innerText = netAmt.toLocaleString() + " MMK";
+                document.getElementById('receiptModal').style.setProperty('display', 'flex', 'important');
+
+                setTimeout(async () => {
+                    const canvas = await html2canvas(document.getElementById('captureArea'));
+                    const link = document.createElement('a');
+                    link.download = `Receipt-${txID}.png`;
+                    link.href = canvas.toDataURL();
+                    link.click();
+                }, 500);
+
+            } catch (e) { alert("Error! Please try again."); }
+            btn.disabled = false; btn.innerText = "SUBMIT & AUTO-SAVE";
+        }
+    </script>
+</body>
+</html>
